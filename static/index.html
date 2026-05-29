@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天海石油 · AI经营数据分析</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,'Microsoft YaHei',sans-serif}
+body{background:#f0f2f5;color:#1a1a2e}
+/* 品牌色：深海蓝 #0f3057、工业灰 #4a5568、暖橙 #e8822e */
+.header{background:linear-gradient(135deg,#0f3057 0%,#1a4a7a 100%);color:#fff;padding:16px 32px;display:flex;justify-content:space-between;align-items:center}
+.header h1{font-size:20px;font-weight:600;letter-spacing:1px}
+.header h1 span{color:#e8822e}
+.header .sub{font-size:12px;opacity:.7}
+.container{max-width:1400px;margin:0 auto;padding:16px}
+.nav{display:flex;gap:4px;background:#fff;border-radius:8px;padding:4px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.nav button{padding:10px 20px;border:none;background:transparent;border-radius:6px;cursor:pointer;font-size:14px;color:#4a5568;transition:all .2s}
+.nav button:hover{background:#f0f2f5}
+.nav button.active{background:#0f3057;color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.card{background:#fff;border-radius:10px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.06);border-left:4px solid #e8822e}
+.card .label{font-size:12px;color:#718096;margin-bottom:4px}
+.card .value{font-size:28px;font-weight:700;color:#0f3057}
+.card .sub-text{font-size:12px;color:#a0aec0;margin-top:2px}
+.section{background:#fff;border-radius:10px;padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.section h2{font-size:16px;color:#0f3057;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #e8822e;display:inline-block}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.chart-box{background:#fff;border-radius:10px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.chart-box h3{font-size:14px;color:#4a5568;margin-bottom:8px}
+.chart{width:100%;height:300px}
+/* AI问答 */
+.chat-box{border:1px solid #e2e8f0;border-radius:8px;min-height:300px;max-height:500px;overflow-y:auto;padding:12px;margin-bottom:12px;background:#fafbfc}
+.chat-msg{margin-bottom:12px;animation:fadeIn .3s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.chat-msg.user{text-align:right}
+.chat-msg .bubble{display:inline-block;max-width:80%;padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.6;text-align:left}
+.chat-msg.user .bubble{background:#0f3057;color:#fff;border-bottom-right-radius:4px}
+.chat-msg.ai .bubble{background:#f0f2f5;color:#1a1a2e;border-bottom-left-radius:4px}
+.chat-msg.ai .bubble .sql{font-size:12px;background:#e2e8f0;padding:6px 10px;border-radius:4px;margin:6px 0;font-family:monospace;overflow-x:auto}
+.chat-msg.ai .bubble .conclusion{white-space:pre-wrap}
+.chat-msg.ai .bubble .conclusion h3,.chat-msg.ai .bubble .conclusion h4{font-size:14px;color:#0f3057;margin:10px 0 4px}
+.chat-msg.ai .bubble .conclusion h3{font-size:15px;border-left:3px solid #e8822e;padding-left:8px}
+.chat-msg.ai .bubble .conclusion p{margin:4px 0}
+.chat-msg.ai .bubble .conclusion ul{padding-left:20px;margin:4px 0}
+.chat-msg.ai .bubble .conclusion li{margin:2px 0}
+.chat-msg.ai .bubble .conclusion strong{color:#0f3057}
+.chat-msg.ai .bubble .conclusion code{font-size:12px;background:#e2e8f0;padding:1px 5px;border-radius:3px;font-family:monospace}
+.chat-msg.ai .bubble .table-footer{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.chat-msg.ai .bubble .csv-btn{padding:3px 10px;font-size:11px;background:#0f3057;color:#fff;border:none;border-radius:4px;cursor:pointer;transition:background .2s}
+.chat-msg.ai .bubble .csv-btn:hover{background:#e8822e}
+.chat-msg.ai .bubble .mini-chart{width:100%;height:200px;margin-top:8px}
+.input-row{display:flex;gap:8px}
+.input-row input{flex:1;padding:10px 14px;border:2px solid #e2e8f0;border-radius:6px;font-size:14px;outline:none;transition:border .2s}
+.input-row input:focus{border-color:#e8822e}
+.input-row button{padding:10px 24px;background:#e8822e;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer;font-weight:600;transition:background .2s}
+.input-row button:hover{background:#d47220}
+.input-row button:disabled{background:#cbd5e0;cursor:not-allowed}
+/* 上传 */
+.upload-zone{border:2px dashed #cbd5e0;border-radius:8px;padding:40px;text-align:center;cursor:pointer;transition:all .2s}
+.upload-zone:hover{border-color:#e8822e;background:#fffbee}
+.upload-zone.dragover{border-color:#e8822e;background:#fff3e0}
+.upload-zone .icon{font-size:48px;color:#e8822e}
+.upload-zone p{color:#4a5568;margin-top:8px}
+.upload-zone .hint{font-size:12px;color:#a0aec0;margin-top:4px}
+/* 表格 */
+.data-table{width:100%;border-collapse:collapse;font-size:13px}
+.data-table th{background:#0f3057;color:#fff;padding:8px 10px;text-align:left;white-space:nowrap}
+.data-table td{padding:6px 10px;border-bottom:1px solid #f0f2f5;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.data-table tr:hover{background:#fff8f0}
+/* 状态指示 */
+.loading{text-align:center;padding:20px;color:#718096}
+.loading .spinner{width:32px;height:32px;border:3px solid #e2e8f0;border-top-color:#e8822e;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.error{color:#e53e3e;padding:10px;background:#fff5f5;border-radius:6px;font-size:13px}
+.success{color:#38a169;padding:10px;background:#f0fff4;border-radius:6px}
+/* API Key设置 */
+.api-key-input{display:flex;gap:8px;align-items:center}
+.api-key-input input{flex:1;padding:8px 12px;border:2px solid #e2e8f0;border-radius:6px;font-size:13px;font-family:monospace}
+.api-key-input button{padding:8px 16px;background:#0f3057;color:#fff;border:none;border-radius:6px;cursor:pointer}
+.hidden{display:none}
+@media(max-width:768px){
+  .chart-grid{grid-template-columns:1fr}
+  .chart{height:200px}
+  .header{padding:12px 12px;flex-direction:column;align-items:flex-start;gap:6px}
+  .header h1{font-size:16px}
+  .header .sub{font-size:10px}
+  .container{padding:8px}
+  .cards{grid-template-columns:1fr 1fr;gap:8px}
+  .card{padding:12px}
+  .card .value{font-size:20px}
+  .card .label{font-size:11px}
+  .nav{overflow-x:auto;white-space:nowrap;gap:2px;padding:3px}
+  .nav button{padding:8px 12px;font-size:12px;flex-shrink:0}
+  .section{padding:12px}
+  .section h2{font-size:14px}
+  .chat-box{max-height:350px;min-height:200px}
+  .chat-msg .bubble{font-size:13px;max-width:90%}
+  .input-row input{font-size:13px;padding:8px 10px}
+  .input-row button{padding:8px 14px;font-size:12px}
+  .chat-msg.ai .bubble .sql{font-size:11px}
+  .data-table{font-size:11px}
+  .data-table th,.data-table td{padding:4px 6px}
+  .upload-zone{padding:24px}
+  .upload-zone .icon{font-size:36px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="header">
+    <div>
+      <h1>⛽ 天海<span>石油</span> · AI经营分析</h1>
+      <div class="sub">十堰天海石油 · 19座加油站智能数据分析系统</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:16px">
+      <span style="font-size:12px;opacity:.8">{{apiStatus}}</span>
+      <button @click="showKeyInput=!showKeyInput" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px">🔑 配置密钥</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- API Key设置 -->
+    <div class="section" v-show="showKeyInput" style="margin-bottom:12px">
+      <h2>配置 DeepSeek API 密钥</h2>
+      <div class="api-key-input" style="margin-top:8px">
+        <input v-model="newApiKey" type="password" placeholder="sk-... 输入DeepSeek API Key">
+        <button @click="saveApiKey">保存</button>
+      </div>
+      <div class="success" v-if="keySaved" style="margin-top:6px">✅ 密钥配置成功</div>
+    </div>
+
+    <!-- 导航 -->
+    <div class="nav">
+      <button :class="{active: tab==='overview'}" @click="tab='overview'">📊 总览</button>
+      <button :class="{active: tab==='query'}" @click="tab='query'">🤖 AI问答</button>
+      <button :class="{active: tab==='charts'}" @click="tab='charts'">📈 图表</button>
+      <button :class="{active: tab==='data'}" @click="tab='data'">📋 数据导入</button>
+    </div>
+
+    <!-- 总览 -->
+    <div v-show="tab==='overview'">
+      <div class="cards">
+        <div class="card"><div class="label">加油站</div><div class="value">{{ov.stations}}</div><div class="sub-text">座站点</div></div>
+        <div class="card"><div class="label">客户数</div><div class="value">{{ov.customers}}</div><div class="sub-text">位客户档案</div></div>
+        <div class="card"><div class="label">交易笔数</div><div class="value" v-html="formatNum(ov.transactions)"></div><div class="sub-text">条交易记录</div></div>
+        <div class="card"><div class="label">总交易额</div><div class="value" v-html="formatMoney(ov.total_amount)"></div><div class="sub-text">元</div></div>
+        <div class="card"><div class="label">日历天数</div><div class="value">{{ov.calendar_days}}</div><div class="sub-text">天油价数据</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="chart-box"><h3>每日销售额趋势</h3><div ref="dailyChart" class="chart"></div></div>
+        <div class="chart-box"><h3>站点销售额排名</h3><div ref="stationChart" class="chart"></div></div>
+      </div>
+    </div>
+
+    <!-- AI问答 -->
+    <div v-show="tab==='query'">
+      <div class="section">
+        <h2>🤖 AI智能问答</h2>
+        <p style="font-size:13px;color:#718096;margin:6px 0 12px">用自然语言查询加油数据，AI自动生成SQL并分析</p>
+        <div class="chat-box" ref="chatBox">
+          <div v-for="(msg,i) in chatLog" :key="i" :class="'chat-msg '+msg.role">
+            <div class="bubble">
+              <template v-if="msg.role==='ai'">
+                <div v-if="msg.error" class="error">{{msg.error}}</div>
+                <div v-if="msg.sql" class="sql">📝 {{msg.sql}}</div>
+                <div v-if="msg.conclusion" class="conclusion" v-html="renderMarkdown(msg.conclusion)"></div>
+                <div v-if="msg.cols && msg.cols.length">
+                  <table class="data-table"><thead><tr><th v-for="c in msg.cols">{{c}}</th></tr></thead>
+                  <tbody><tr v-for="r in msg.rows.slice(0,20)"><td v-for="c in msg.cols">{{r[c]}}</td></tr></tbody></table>
+                  <div class="table-footer">
+                    <span style="font-size:12px;color:#718096">共 {{msg.total}} 条记录</span>
+                    <button class="csv-btn" @click="downloadCSV(msg)">📥 导出CSV</button>
+                  </div>
+                </div>
+              </template>
+              <template v-else>{{msg.text}}</template>
+            </div>
+          </div>
+          <div v-if="loading" class="loading">
+            <div class="spinner"></div>
+            <div>AI正在思考...</div>
+          </div>
+        </div>
+        <div class="input-row">
+          <input v-model="question" @keyup.enter="sendQuery" placeholder="例如：哪个加油站销售额最高？本周六日交易量如何？12月哪次涨价影响最大？" :disabled="loading">
+          <button @click="sendQuery" :disabled="loading || !question.trim()">发送</button>
+          <button @click="clearChat" style="background:#718096;padding:10px 16px" :disabled="loading">清空</button>
+        </div>
+        <div style="margin-top:8px">
+          <span v-for="s in suggestions" :key="s" @click="question=s;sendQuery()" style="display:inline-block;padding:4px 12px;margin:2px;background:#edf2f7;border-radius:12px;font-size:12px;cursor:pointer;color:#4a5568">{{s}}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 图表 -->
+    <div v-show="tab==='charts'">
+      <div class="chart-grid">
+        <div class="chart-box"><h3>每日销售额趋势</h3><div ref="dailyChart2" class="chart"></div></div>
+        <div class="chart-box"><h3>站点销售额排名</h3><div ref="stationChart2" class="chart"></div></div>
+        <div class="chart-box"><h3>油品类型占比</h3><div ref="oilChart" class="chart"></div></div>
+        <div class="chart-box"><h3>工作日 vs 双休日</h3><div ref="wdChart" class="chart"></div></div>
+        <div class="chart-box"><h3>油价变动对交易的影响</h3><div ref="priceChart" class="chart"></div></div>
+      </div>
+    </div>
+
+    <!-- 数据导入 -->
+    <div v-show="tab==='data'">
+      <div class="section">
+        <h2>📋 Excel数据导入</h2>
+        <p style="font-size:13px;color:#718096;margin:6px 0 12px">上传客户数据Excel文件（需包含标准样表表头）</p>
+        <div class="upload-zone" @click="$refs.fileInput.click()" @dragover.prevent="dragOver=true" @dragleave="dragOver=false" @drop.prevent="handleDrop" :class="{dragover:dragOver}">
+          <div class="icon">📂</div>
+          <p>点击或拖拽Excel文件到此处</p>
+          <div class="hint">支持 .xlsx 格式</div>
+        </div>
+        <input type="file" ref="fileInput" accept=".xlsx,.xls" @change="handleFile" style="display:none">
+        <div v-if="uploadStatus" :class="uploadStatus.success ? 'success' : 'error'" style="margin-top:12px">
+          {{uploadStatus.msg}}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 页脚 -->
+  <div style="text-align:center;padding:20px;font-size:12px;color:#a0aec0">
+    天海石油AI经营数据分析系统 · Demo v1.0 · 数据仅供演示
+  </div>
+</div>
+
+<script>
+const {createApp, ref, reactive, onMounted, nextTick, watch} = Vue;
+
+const suggestions = [
+  "哪个加油站销售额最高？",
+  "12月每日销售额趋势",
+  "92#和95#哪个卖得多？",
+  "周末和平时交易量对比",
+  "涨价前后加油量变化",
+  "VIP客户的消费特征",
+];
+
+createApp({
+  setup() {
+    const tab = ref('overview');
+    const ov = reactive({stations:0,customers:0,transactions:0,total_amount:0,calendar_days:0});
+    const question = ref('');
+    const chatLog = ref([]);
+    const loading = ref(false);
+    const showKeyInput = ref(false);
+    const newApiKey = ref('');
+    const keySaved = ref(false);
+    const apiStatus = ref('检查中...');
+    const dragOver = ref(false);
+    const uploadStatus = ref(null);
+
+    // 图表ref
+    const dailyChart = ref(null);
+    const dailyChart2 = ref(null);
+    const stationChart = ref(null);
+    const stationChart2 = ref(null);
+    const oilChart = ref(null);
+    const wdChart = ref(null);
+    const priceChart = ref(null);
+    const chatBox = ref(null);
+
+    function formatNum(n) { return n ? n.toLocaleString() : '0' }
+    function formatMoney(n) { return n ? '¥' + n.toLocaleString() : '¥0' }
+    function renderMarkdown(text) {
+      if (!text) return '';
+      return marked.parse(text, {breaks:true,gfm:true});
+    }
+    function downloadCSV(msg) {
+      const cols = msg.cols;
+      const rows = msg.rows;
+      if (!cols || !rows || !rows.length) return;
+      let csv = '\uFEFF' + cols.map(c => '"' + String(c).replace(/"/g,'""') + '"').join(',') + '\n';
+      rows.forEach(r => {
+        csv += cols.map(c => {
+          const v = r[c];
+          if (v === null || v === undefined) return '';
+          const s = String(v);
+          return s.includes(',') || s.includes('"') || s.includes('\n')
+            ? '"' + s.replace(/"/g,'""') + '"' : s;
+        }).join(',') + '\n';
+      });
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '天海石油_查询结果_' + new Date().toISOString().slice(0,10) + '.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    async function fetchAPI(url, opts={}) {
+      try {
+        const r = await fetch(url, {headers:{'Content-Type':'application/json'},...opts});
+        return await r.json();
+      } catch(e) { return {error: e.message} }
+    }
+
+    async function loadOverview() {
+      const d = await fetchAPI('/api/overview');
+      Object.assign(ov, d);
+    }
+
+    async function loadCharts() {
+      const [daily, station, oil, wd, price] = await Promise.all([
+        fetchAPI('/api/chart/daily-sales'),
+        fetchAPI('/api/chart/station-rank'),
+        fetchAPI('/api/chart/oil-type'),
+        fetchAPI('/api/chart/weekday-analysis'),
+        fetchAPI('/api/chart/price-impact'),
+      ]);
+      renderDaily(daily.data || [], dailyChart.value);
+      renderDaily(daily.data || [], dailyChart2.value);
+      renderStation(station.data || [], stationChart.value);
+      renderStation(station.data || [], stationChart2.value);
+      renderOil(oil.data || []);
+      renderWeekday(wd.data || []);
+      renderPrice(price.data || []);
+    }
+
+    function renderDaily(data, el) {
+      if (!el) return;
+      const chart = echarts.init(el);
+      chart.setOption({
+        tooltip:{trigger:'axis'},
+        grid:{left:50,right:20,bottom:30,top:20},
+        xAxis:{type:'category',data:data.map(d=>d.day?.slice(5)||''),axisLabel:{fontSize:10}},
+        yAxis:{type:'value',name:'元'},
+        series:[
+          {name:'交易额',type:'line',data:data.map(d=>d.total_amount),itemStyle:{color:'#e8822e'},areaStyle:{color:'rgba(232,130,46,.15)'},smooth:true},
+          {name:'笔数',type:'bar',data:data.map(d=>d.trans_count),itemStyle:{color:'#0f3057'},yAxisIndex:0,barWidth:8}
+        ],
+        legend:{show:false},
+      });
+    }
+
+    function renderStation(data, el) {
+      if (!el) return;
+      const chart = echarts.init(el);
+      const names = data.map(d=>d.station_name?.replace('天海石油十堰','').replace('站','')||'');
+      chart.setOption({
+        tooltip:{trigger:'axis'},
+        grid:{left:80,right:40,bottom:80,top:20},
+        xAxis:{type:'category',data:names,axisLabel:{rotate:45,fontSize:9}},
+        yAxis:{type:'value',name:'元'},
+        series:[{type:'bar',data:data.map(d=>d.total_amount),itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#0f3057'},{offset:1,color:'#e8822e'}])}}]
+      });
+    }
+
+    function renderOil(data) {
+      const el = oilChart.value; if(!el) return;
+      const chart = echarts.init(el);
+      chart.setOption({
+        tooltip:{trigger:'item'},
+        series:[{type:'pie',radius:'55%',data:data.map(d=>({name:d.oil_type,value:d.trans_count})),itemStyle:{borderRadius:4},label:{fontSize:12},color:['#0f3057','#e8822e','#4a5568']}]
+      });
+    }
+
+    function renderWeekday(data) {
+      const el = wdChart.value; if(!el) return;
+      const chart = echarts.init(el);
+      chart.setOption({
+        tooltip:{trigger:'axis'},
+        grid:{left:60,right:20,bottom:30,top:20},
+        xAxis:{type:'category',data:data.map(d=>d.date_type)},
+        yAxis:{type:'value',name:'元'},
+        series:[
+          {name:'交易额',type:'bar',data:data.map(d=>d.total_amount),itemStyle:{color:'#e8822e'}},
+          {name:'笔数',type:'bar',data:data.map(d=>d.trans_count),itemStyle:{color:'#0f3057'},yAxisIndex:0}
+        ]
+      });
+    }
+
+    function renderPrice(data) {
+      const el = priceChart.value; if(!el) return;
+      const chart = echarts.init(el);
+      chart.setOption({
+        tooltip:{trigger:'axis'},
+        grid:{left:60,right:20,bottom:30,top:20},
+        xAxis:{type:'category',data:data.map(d=>d.price_change)},
+        yAxis:{type:'value',name:'平均加油量(L)'},
+        series:[
+          {name:'平均加油量',type:'bar',data:data.map(d=>d.avg_liter),itemStyle:{color:['#0f3057','#e8822e','#38a169']}},
+        ]
+      });
+    }
+
+    async function sendQuery() {
+      if (!question.value.trim() || loading.value) return;
+      loading.value = true;
+      chatLog.value.push({role:'user',text:question.value});
+      const q = question.value;
+      question.value = '';
+
+      const d = await fetchAPI('/api/query', {method:'POST',body:JSON.stringify({question:q})});
+      chatLog.value.push({
+        role:'ai',
+        sql: d.sql || '',
+        conclusion: d.conclusion || '',
+        error: d.error || '',
+        cols: d.columns || [],
+        rows: d.rows || [],
+        total: d.row_count || 0,
+      });
+      loading.value = false;
+      nextTick(() => { if(chatBox.value) chatBox.value.scrollTop = chatBox.value.scrollHeight; });
+    }
+
+    function clearChat() { chatLog.value = []; }
+
+    async function saveApiKey() {
+      if (!newApiKey.value.trim()) return;
+      await fetchAPI('/api/set-key', {method:'POST',body:JSON.stringify({api_key:newApiKey.value})});
+      keySaved.value = true;
+      apiStatus.value = '✅ 已配置';
+      setTimeout(() => keySaved.value = false, 2000);
+    }
+
+    async function handleFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      await uploadFile(file);
+    }
+
+    async function handleDrop(e) {
+      dragOver.value = false;
+      const file = e.dataTransfer.files[0];
+      if (file) await uploadFile(file);
+    }
+
+    async function uploadFile(file) {
+      uploadStatus.value = {success:false, msg:'上传中...'};
+      const formData = new FormData();
+      formData.append('file', file);
+      try {
+        const r = await fetch('/api/upload', {method:'POST',body:formData});
+        const d = await r.json();
+        if (d.success) {
+          uploadStatus.value = {success:true, msg:`✅ 导入成功！共导入 ${d.rows} 条数据`};
+          loadOverview();
+        } else {
+          uploadStatus.value = {success:false, msg:`❌ 导入失败: ${d.detail || '未知错误'}`};
+        }
+      } catch(e) {
+        uploadStatus.value = {success:false, msg:`❌ 上传失败: ${e.message}`};
+      }
+    }
+
+    // 窗口resize重绘图表
+    window.addEventListener('resize', () => {
+      [dailyChart,dailyChart2,stationChart,stationChart2,oilChart,wdChart,priceChart]
+        .filter(Boolean).forEach(ref => {
+          const el = ref.value; if(el && el._chart) el._chart.resize();
+        });
+    });
+
+    watch(tab, (v) => {
+      if (v === 'charts' || v === 'overview') {
+        nextTick(() => loadCharts());
+      }
+      if (v === 'overview') loadOverview();
+    });
+
+    onMounted(async () => {
+      await loadOverview();
+      // 检查API状态
+      const h = await fetchAPI('/api/health');
+      apiStatus.value = h.status === 'ok' ? '✅ 系统就绪' : '❌ 连接异常';
+      nextTick(() => loadCharts());
+    });
+
+    return {
+      tab, ov, question, chatLog, loading, showKeyInput, newApiKey, keySaved, apiStatus,
+      dragOver, uploadStatus, suggestions,
+      dailyChart, dailyChart2, stationChart, stationChart2, oilChart, wdChart, priceChart, chatBox,
+      formatNum, formatMoney, renderMarkdown, downloadCSV, sendQuery, clearChat, saveApiKey, handleFile, handleDrop,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
